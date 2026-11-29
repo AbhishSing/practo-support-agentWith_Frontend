@@ -1,0 +1,10 @@
+crewai>=0.130.0
+chromadb>=1.0.15
+sentence-transformers>=4.1.0
+fastapi>=0.115.14
+uvicorn>=0.35.0
+langchain-core>=0.3.68
+autogen-agentchat>=0.6.4
+autogen-core>=0.6.4
+pydantic>=2.11.7
+httpx>=0.28.1

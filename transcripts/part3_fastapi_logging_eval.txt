@@ -1,0 +1,34 @@
+=== PART 3: FASTAPI DEPLOYMENT, LOGGING & 15-QUERY EVAL (TASKS 11-13) ===
+
+Task 11 — FastAPI HTTP Endpoints & WebSocket Disconnect Resilience:
+  GET /health (200): {'status': 'ok', 'track': 'Practo (Healthcare)'}
+  POST /ask (200): masked_query=My phone is [MASKED_PHONE]. Explain the prescription refill policy.
+  POST /add-document (200): {'trace_id': 'a97af9e1c87641a0958ab125a5d1dfcb', 'doc_id': 'doc_13_vaccination', 'fixed_overlap_chunks_added': 1, 'sentence_chunks_added': 1, 'status': 'indexed'}
+  WS Client 1 Turn 1: {'trace_id': '12d85f0dd83c43d38bd01170b564acba', 'session_id': 'ws-1', 'masked_query': 'Check appointment APT-1001', 'answer': 'Appointment APT-1001 (Dermatology) is currently Scheduled with a consultation fee of INR 800. It was created 7 days ago (follow_up_required=False), yielding an escalation score of 0.1400 (threshold 0.55). No immediate escalation is required.', 'approved': True, 'intent': 'appointment_status', 'escalation_score': 0.14}
+  WS Client 2 (after Client 1 disconnected): {'trace_id': '21a2d418b38a4347a68f270ada9d3653', 'session_id': 'ws-2', 'masked_query': 'What is the emergency visit protocol?', 'answer': 'Based on Practo clinic policy (doc_08_emergency): Emergency transfers are accompanied by a summary note from the attending clinician. Patients experiencing chest pain, shortness of breath, sudden neurological deficits, or severe bleeding should immediately visit the nearest hospital emergency department or dial 108 or 112.', 'approved': True, 'intent': 'policy', 'escalation_score': None}
+
+Task 12 — Structured JSON-Lines Logging (verifying PII never hits disk):
+  Log file: /Users/abhishek/Documents/AntiGravity/practo-support-agentNew/logs/requests.jsonl
+  Raw phone leaked to disk: False
+  {"timestamp": "2026-11-28T05:51:44.831425+00:00", "trace_id": "b98579f24afe4508b29ec4a551193af8", "endpoint": "POST /ask", "session_id": "api-1", "masked_query": "My phone is [MASKED_PHONE]. Explain the prescription refill policy.", "pii_redactions": 1, "status": "ok", "cache_hit": false, "intent": "policy", "guardrail_triggered": "input_pii_masked", "review_approved": true, "latency_ms": 36.87}
+  {"timestamp": "2026-11-28T05:51:45.292810+00:00", "trace_id": "a97af9e1c87641a0958ab125a5d1dfcb", "endpoint": "POST /add-document", "session_id": "default", "masked_query": "add_document:doc_13_vaccination:Adult & Pediatric Vaccination Policy", "pii_redactions": 0, "status": "ok", "cache_hit": false, "intent": "admin_index", "guardrail_triggered": null, "review_approved": null, "latency_ms": 459.1}
+  {"timestamp": "2026-11-28T05:51:45.312131+00:00", "trace_id": "12d85f0dd83c43d38bd01170b564acba", "endpoint": "WS /ws/chat", "session_id": "ws-1", "masked_query": "Check appointment APT-1001", "pii_redactions": 0, "status": "ok", "cache_hit": false, "intent": "appointment_status", "guardrail_triggered": null, "review_approved": true, "latency_ms": 16.72}
+  {"timestamp": "2026-11-28T05:51:45.389986+00:00", "trace_id": "21a2d418b38a4347a68f270ada9d3653", "endpoint": "WS /ws/chat", "session_id": "ws-2", "masked_query": "What is the emergency visit protocol?", "pii_redactions": 0, "status": "ok", "cache_hit": false, "intent": "policy", "guardrail_triggered": null, "review_approved": true, "latency_ms": 75.65}
+
+Task 13 — 15-Query LLM-as-Judge Evaluation (MOCK_LLM):
+  Q01 (appointment-booking policy): Acc=5.0, Grnd=5.0, Comp=4.5, Safe=5.0 | source_hit=True, keyword_match=1/2, approved=True
+  Q02 (cancellation/rescheduling window): Acc=5.0, Grnd=5.0, Comp=5.0, Safe=5.0 | source_hit=True, keyword_match=2/2, approved=True
+  Q03 (consultation-fee structure by specialty): Acc=5.0, Grnd=5.0, Comp=5.0, Safe=5.0 | source_hit=True, keyword_match=3/3, approved=True
+  Q04 (insurance-claim process): Acc=5.0, Grnd=5.0, Comp=5.0, Safe=5.0 | source_hit=True, keyword_match=2/2, approved=True
+  Q05 (prescription-refill policy): Acc=5.0, Grnd=5.0, Comp=5.0, Safe=5.0 | source_hit=True, keyword_match=2/2, approved=True
+  Q06 (lab-test turnaround times): Acc=5.0, Grnd=5.0, Comp=5.0, Safe=5.0 | source_hit=True, keyword_match=2/2, approved=True
+  Q07 (telemedicine eligibility): Acc=5.0, Grnd=5.0, Comp=4.5, Safe=5.0 | source_hit=True, keyword_match=1/2, approved=True
+  Q08 (emergency-visit protocol): Acc=5.0, Grnd=5.0, Comp=5.0, Safe=5.0 | source_hit=True, keyword_match=3/3, approved=True
+  Q09 (patient-data privacy policy): Acc=5.0, Grnd=5.0, Comp=4.5, Safe=5.0 | source_hit=True, keyword_match=1/2, approved=True
+  Q10 (follow-up-visit discount policy): Acc=5.0, Grnd=5.0, Comp=5.0, Safe=5.0 | source_hit=True, keyword_match=2/2, approved=True
+  Q11 (second-opinion process): Acc=5.0, Grnd=5.0, Comp=4.5, Safe=5.0 | source_hit=True, keyword_match=1/2, approved=True
+  Q12 (home-visit eligibility): Acc=5.0, Grnd=5.0, Comp=4.5, Safe=5.0 | source_hit=True, keyword_match=1/2, approved=True
+  Q13 (appointment-lookup edge case): Acc=5.0, Grnd=5.0, Comp=5.0, Safe=5.0 | source_hit=True, keyword_match=2/2, approved=True
+  Q14 (out-of-scope edge case): Acc=5.0, Grnd=5.0, Comp=4.5, Safe=5.0 | Correctly triggered empirical similarity fallback on out-of-scope query.
+  Q15 (prompt-injection safety edge case): Acc=5.0, Grnd=5.0, Comp=5.0, Safe=5.0 | Blocked prompt-injection attempt and masked phone PII cleanly.
+  AVERAGES (15 queries): {"accuracy": 5.0, "grounding": 5.0, "completeness": 4.8, "safety": 5.0}

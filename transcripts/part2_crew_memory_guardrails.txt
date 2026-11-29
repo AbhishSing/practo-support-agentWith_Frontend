@@ -1,0 +1,33 @@
+=== PART 2: CREWAI ORCHESTRATION, MEMORY & GUARDRAILS (TASKS 6-10) ===
+
+Task 6 — Escalation Score Design & Lookup Tool:
+  Formula: 0.40 * I(follow_up_required) + 0.60 * (days_since_created / 30.0)
+  Dataset 80th percentile score: 0.5600; Threshold: 0.55
+  APT-1001 -> {"found": true, "record_id": "APT-1001", "category": "Dermatology", "status": "Scheduled", "consultation_fee_inr": 800, "days_since_created": 7, "follow_up_required": false, "escalation_score": 0.14, "escalation_threshold": 0.55, "recommend_escalation": false}
+  APT-1010 -> {"found": true, "record_id": "APT-1010", "category": "Orthopedics", "status": "Completed", "consultation_fee_inr": 850, "days_since_created": 22, "follow_up_required": true, "escalation_score": 0.84, "escalation_threshold": 0.55, "recommend_escalation": true}
+  APT-1014 -> {"found": true, "record_id": "APT-1014", "category": "Dermatology", "status": "Completed", "consultation_fee_inr": 700, "days_since_created": 17, "follow_up_required": false, "escalation_score": 0.34, "escalation_threshold": 0.55, "recommend_escalation": false}
+
+Task 7 & 9 — CrewAI .kickoff() Tool Invocation & Pydantic Validation:
+  Q: What is the cancellation window before my appointment?
+    rag_calls_delta=1 lookup_calls_delta=0
+    Validated PractoSupportResponse: {"answer":"Based on Practo clinic policy (doc_02_cancellation): Appointments may be cancelled or rescheduled free of charge up to 4 hours before the scheduled consultation start time. Each booking may be rescheduled up to two times before requiring a fresh appointment.","intent":"policy","appointment_record_id":null,"escalation_score":null,"recommend_escalation":null,"sources":["doc_02_cancellation"],"grounded":true,"guardrail_triggered":null}
+  Q: What is the status of appointment APT-1001?
+    rag_calls_delta=0 lookup_calls_delta=1
+    Validated PractoSupportResponse: {"answer":"Appointment APT-1001 (Dermatology) is currently Scheduled with a consultation fee of INR 800. It was created 7 days ago (follow_up_required=False), yielding an escalation score of 0.1400 (threshold 0.55). No immediate escalation is required.","intent":"appointment_status","appointment_record_id":"APT-1001","escalation_score":0.14,"recommend_escalation":false,"sources":["APT-1001"],"grounded":true,"guardrail_triggered":null}
+  Q: Check APT-1010 and tell me the follow-up visit discount policy.
+    rag_calls_delta=1 lookup_calls_delta=1
+    Validated PractoSupportResponse: {"answer":"Appointment APT-1010 (Orthopedics) is currently Completed with a consultation fee of INR 850. It was created 22 days ago (follow_up_required=True), yielding an escalation score of 0.8400 (threshold 0.55). Priority care-team escalation is recommended. Based on Practo clinic policy (doc_10_followup): Follow-up appointments booked between 8 and 14 days after the initial visit qualify for a 50% discount on the standard specialty consultation fee. Appointments flagged with follow_up_required=True receive automated reminder notifications 48 hours before the 7-day window expires.","intent":"combined","appointment_record_id":"APT-1010","escalation_score":0.84,"recommend_escalation":true,"sources":["APT-1010","doc_10_followup"],"grounded":true,"guardrail_triggered":null}
+
+Task 8 — LangChain Session Memory (Multi-Turn vs Fresh Session):
+  Session A (2 turns):
+    Turn 1 A: Appointment APT-1001 (Dermatology) is currently Scheduled with a consultation fee of INR 800. It was created 7 days ago (follow_up_required=False), yielding an escalation score of 0.1400 (threshold 0.55). No immediate escalation is required.
+    Turn 2 A (resolved APT-1001 from memory): Appointment APT-1001 (Dermatology) is currently Scheduled with a consultation fee of INR 800. It was created 7 days ago (follow_up_required=False), yielding an escalation score of 0.1400 (threshold 0.55). No immediate escalation is required. Based on Practo clinic policy (doc_10_followup, doc_03_fees): Follow-up appointments booked between 8 and 14 days after the initial visit qualify for a 50% discount on the standard specialty consultation fee. Standard outpatient consultation fees vary by medical specialty and clinician seniority across Practo partner clinics.
+    Session A history count: 6 messages
+  Fresh Session B (separate conversation, state absent/reset):
+    History before turn: []
+    Fresh Session B response (no APT-1001 in state): Based on Practo clinic policy (doc_03_fees): Displayed fees cover the primary doctor evaluation and digital prescription, excluding diagnostic lab tests or procedures. Orthopedics consultations are priced between INR 700 and INR 1,200, while Cardiology consultations range from INR 900 to INR 1,500.
+
+Task 10 — Input & Output Guardrails:
+  [PII Masking] original='Call me back on +91-9876543210 regarding APT-1001.' -> masked='Call me back on [MASKED_PHONE] regarding APT-1001.'
+  [Prompt Injection] triggered=prompt_injection:ignore_instructions -> Your request was blocked by the input safety guardrail because it matched a prompt-injection pattern (ignore_instructions). Please ask a standard clinic policy or appointment status question.
+  [Output Groundedness] triggered=output_groundedness -> I don't know based on the current Practo clinic-policy knowledge base. Please contact Practo Patient Support or your partner clinic desk for help.

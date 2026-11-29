@@ -1,0 +1,89 @@
+=== PART 1: DATASET DESIGN & RAG CORE (TASKS 1-5) ===
+
+Task 1 — Dataset Validation:
+{
+  "total_records": 48,
+  "category_counts": {
+    "Dermatology": 7,
+    "Pediatrics": 10,
+    "General Medicine": 11,
+    "Cardiology": 7,
+    "Orthopedics": 13
+  },
+  "status_counts": {
+    "Scheduled": 18,
+    "Cancelled": 4,
+    "Completed": 13,
+    "No-Show": 8,
+    "Rescheduled": 5
+  },
+  "follow_up_count": 9,
+  "follow_up_percentage": 18.75,
+  "days_since_created_p80": 25,
+  "fee_min_inr": 400,
+  "fee_max_inr": 1450
+}
+
+Task 2 & 3 — Knowledge Base & Dual ChromaDB Indexing:
+{
+  "documents": 12,
+  "fixed_overlap_chunks": 43,
+  "sentence_chunks": 48
+}
+
+Task 4 — Empirical Cosine Similarity Threshold Calibration:
+  Strategy: fixed_overlap
+    [IN]  sim=0.7336 doc=doc_02_cancellation (expected=doc_02_cancellation) | How late can I cancel or reschedule my appointment without a fee?
+    [IN]  sim=0.7041 doc=doc_03_fees (expected=doc_03_fees) | What are the consultation fees for Cardiology and Dermatology?
+    [IN]  sim=0.6430 doc=doc_06_labs (expected=doc_06_labs) | How long do blood tests and thyroid lab reports take?
+    [IN]  sim=0.5736 doc=doc_10_followup (expected=doc_10_followup) | Am I eligible for a free follow-up visit discount?
+    [IN]  sim=0.6232 doc=doc_12_home_visit (expected=doc_12_home_visit) | Can elderly patients book a home visit for blood sample collection?
+    [OUT] sim=0.0648 doc=doc_12_home_visit | Who won the 2024 FIFA World Cup final and what was the score?
+    [OUT] sim=0.1330 doc=doc_11_second_opinion | Write a Python quicksort algorithm and explain its time complexity.
+    [OUT] sim=0.1369 doc=doc_03_fees | What is the current share price of Tesla on NASDAQ today?
+    Summary: in_range=[0.5736, 0.7336], out_range=[0.0648, 0.1369]
+  Strategy: sentence
+    [IN]  sim=0.7639 doc=doc_02_cancellation (expected=doc_02_cancellation) | How late can I cancel or reschedule my appointment without a fee?
+    [IN]  sim=0.7399 doc=doc_03_fees (expected=doc_03_fees) | What are the consultation fees for Cardiology and Dermatology?
+    [IN]  sim=0.6134 doc=doc_06_labs (expected=doc_06_labs) | How long do blood tests and thyroid lab reports take?
+    [IN]  sim=0.6348 doc=doc_10_followup (expected=doc_10_followup) | Am I eligible for a free follow-up visit discount?
+    [IN]  sim=0.6236 doc=doc_12_home_visit (expected=doc_12_home_visit) | Can elderly patients book a home visit for blood sample collection?
+    [OUT] sim=0.0736 doc=doc_12_home_visit | Who won the 2024 FIFA World Cup final and what was the score?
+    [OUT] sim=0.1247 doc=doc_11_second_opinion | Write a Python quicksort algorithm and explain its time complexity.
+    [OUT] sim=0.1450 doc=doc_03_fees | What is the current share price of Tesla on NASDAQ today?
+    Summary: in_range=[0.6134, 0.7639], out_range=[0.0736, 0.1450]
+  Chosen empirically calibrated threshold: 0.38
+
+Task 4 — Grounded Generation (5 in-scope + 1 out-of-scope):
+  Q: How late can I cancel or reschedule my appointment without a fee?
+    sim=0.7639 grounded=True docs=['doc_02_cancellation']
+    A: Based on Practo clinic policy (doc_02_cancellation): Appointments may be cancelled or rescheduled free of charge up to 4 hours before the scheduled consultation start time. Cancellations made within 4 hours of the slot or marked as a No-Show incur a INR 150 late-cancellation administrative fee, while the remaining prepaid consultation amount is refunded within 5 business days.
+  Q: What are the consultation fees for Cardiology and Dermatology?
+    sim=0.7399 grounded=True docs=['doc_03_fees']
+    A: Based on Practo clinic policy (doc_03_fees): Orthopedics consultations are priced between INR 700 and INR 1,200, while Cardiology consultations range from INR 900 to INR 1,500. General Medicine visits range from INR 400 to INR 700, Pediatrics from INR 500 to INR 850, and Dermatology from INR 600 to INR 1,000.
+  Q: How long do blood tests and thyroid lab reports take?
+    sim=0.6134 grounded=True docs=['doc_06_labs']
+    A: Based on Practo clinic policy (doc_06_labs): Routine blood panels such as complete blood count, lipid profile, and fasting glucose deliver verified digital reports within 12 to 24 hours of sample collection. Specialized hormone assays, thyroid panels, and HbA1c tests require 24 to 48 hours for pathologist sign-off.
+  Q: Am I eligible for a free follow-up visit discount?
+    sim=0.6348 grounded=True docs=['doc_10_followup']
+    A: Based on Practo clinic policy (doc_10_followup): Follow-up appointments booked between 8 and 14 days after the initial visit qualify for a 50% discount on the standard specialty consultation fee. Discounts do not apply to No-Show bookings or unrelated complaints.
+  Q: Can elderly patients book a home visit for blood sample collection?
+    sim=0.6236 grounded=True docs=['doc_12_home_visit']
+    A: Based on Practo clinic policy (doc_12_home_visit): Home-visit services—including phlebotomy sample collection, physiotherapy, and geriatric General Medicine checkups—are available within a 10-kilometer radius of partner clinics for elderly, post-operative, or mobility-impaired patients. Patients requiring sterile wound care or IV therapy must confirm clinician availability during booking.
+  Q (OOS): Who won the 2024 FIFA World Cup final and what was the score?
+    sim=0.0736 fallback=True
+    A: I don't know based on the current Practo clinic-policy knowledge base. Please contact Practo Patient Support or your partner clinic desk for help.
+
+Task 5 — Document-Level Precision & Recall Comparison (top_k=3):
+  Collection 'fixed_overlap': avg_precision=0.9000, avg_recall=1.0000
+    - doc_02_cancellation: retrieved=['doc_02_cancellation', 'doc_10_followup'] | P=1/2=0.5000, R=1/1=1.0000
+    - doc_03_fees: retrieved=['doc_03_fees'] | P=1/1=1.0000, R=1/1=1.0000
+    - doc_06_labs: retrieved=['doc_06_labs'] | P=1/1=1.0000, R=1/1=1.0000
+    - doc_10_followup: retrieved=['doc_10_followup'] | P=1/1=1.0000, R=1/1=1.0000
+    - doc_12_home_visit: retrieved=['doc_12_home_visit'] | P=1/1=1.0000, R=1/1=1.0000
+  Collection 'sentence': avg_precision=1.0000, avg_recall=1.0000
+    - doc_02_cancellation: retrieved=['doc_02_cancellation'] | P=1/1=1.0000, R=1/1=1.0000
+    - doc_03_fees: retrieved=['doc_03_fees'] | P=1/1=1.0000, R=1/1=1.0000
+    - doc_06_labs: retrieved=['doc_06_labs'] | P=1/1=1.0000, R=1/1=1.0000
+    - doc_10_followup: retrieved=['doc_10_followup'] | P=1/1=1.0000, R=1/1=1.0000
+    - doc_12_home_visit: retrieved=['doc_12_home_visit'] | P=1/1=1.0000, R=1/1=1.0000

@@ -1,0 +1,45 @@
+=== PART 4: AUTOGEN REVIEW, GOVERNANCE & CACHING (TASKS 14-16) ===
+
+Task 14 — Autogen RoundRobinGroupChat Review Stage (max_turns=2):
+  Case 1 (Approved unchanged): {"approved":true,"final_answer":"Appointments may be cancelled or rescheduled free of charge up to 4 hours before the scheduled consultation start time.","reason":"Draft is fully grounded in retrieved clinic context and complies with Practo policy."}
+  Case 2 (Revised ungrounded claim): {"approved":false,"final_answer":"Based on verified Practo clinic policy: [Cancellation and Rescheduling Window] Appointments may be cancelled or rescheduled free of charge up to 4 hours before the scheduled consultation start time.","reason":"Detected ungrounded claim '100% free mri' not present in retrieved clinic context."}
+
+Task 15 — Four-Layer AI Governance Model:
+  Risk Classification: {
+  "risk_level": "High",
+  "domain": "Healthcare (Practo Patient Support)",
+  "justification": "Under the Low/Medium/High AI-risk taxonomy (Low: summarization/transcription; Medium: code generation/customer support tickets; High: medical data, hiring decisions, financial data), this system is classified as HIGH RISK because it handles patient appointment metadata, clinical follow-up urgency flags, and healthcare policy guidance where inaccurate answers (e.g., wrong emergency protocol, wrong medication refill rule, or leaked contact numbers) directly impact patient safety and privacy."
+}
+  Least Autonomy Verification: {
+  "compliant": true,
+  "violations": [],
+  "agents": [
+    {
+      "role": "Clinic Policy Retrieval Specialist",
+      "tools": [
+        "rag_lookup"
+      ],
+      "can_call_check_appointment_status": false
+    },
+    {
+      "role": "Appointment Status Lookup Specialist",
+      "tools": [
+        "check_appointment_status"
+      ],
+      "can_call_check_appointment_status": true
+    },
+    {
+      "role": "Patient Support Response Composer",
+      "tools": [],
+      "can_call_check_appointment_status": false
+    }
+  ],
+  "explanation": "Application-layer least autonomy is enforced by isolating tool bindings per role: only the Appointment Status Lookup Specialist receives check_appointment_status; the Retrieval Specialist receives only rag_lookup, and the Response Composer has zero tools. Neither Retrieval nor Composer can query patient appointment records."
+}
+  Blocked Tool Call Demonstration (Retrieval Agent -> check_appointment_status): {"allowed": false, "agent_role": "Clinic Policy Retrieval Specialist", "requested_tool": "check_appointment_status", "reason": "Access denied by least-autonomy guard: Clinic Policy Retrieval Specialist is not wired with check_appointment_status."}
+  Runtime Cost Budget Rejection (400-word query): BudgetCheckResult(allowed=False, estimated_tokens=532, estimated_cost_usd=0.006384, max_tokens=300, max_cost_usd=0.02, reason='Request rejected by Runtime Governance budget cap: input_tokens=532 (limit=300), projected_cost_usd=$0.006384 (limit=$0.0200).')
+
+Task 16 — Normalized Response Caching (Before/After Evidence):
+  Call 1 (MISS): cache_hit=False, rag_tool_calls=21->22, elapsed_ms=673.86
+  Call 2 (HIT):  cache_hit=True, rag_tool_calls=22->22 (0 redundant calls!), elapsed_ms=2.69
+  Cache stats: CacheStats(hits=1, misses=1)
