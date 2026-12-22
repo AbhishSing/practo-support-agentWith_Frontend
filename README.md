@@ -1,3 +1,22 @@
+# Practo Support Agent
+
+A support agent for clinic-related queries, built as part of my Agentic AI & System Design certification (IIT Roorkee).
+
+It answers clinic policy questions from a small knowledge base (RAG), checks appointment status from a sample dataset, remembers the conversation per session, and escalates stale follow-ups to the care team. Answers are reviewed by a second agent before they are shown, and personal details like phone numbers are masked before logging.
+
+Built with CrewAI, AutoGen, LangChain, ChromaDB and FastAPI, with a simple web frontend. It runs fully offline in mock mode, so no API keys are needed to try it.
+
+## How to run
+
+```bash
+pip install -r requirements.txt
+CREWAI_DISABLE_TELEMETRY=true MOCK_LLM=true uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+Then open http://127.0.0.1:8000
+
+## Design notes and evaluation
+
 # Final Capstone — Practo Domain Support Agent (CrewAI)
 
 **Track:** **Practo (Healthcare)**  
@@ -118,13 +137,13 @@ CREWAI_DISABLE_TELEMETRY=true MOCK_LLM=true uvicorn app:app --host 127.0.0.1 --p
 # 6. Run across your local network (LAN) / bind all interfaces (0.0.0.0)
 CREWAI_DISABLE_TELEMETRY=true MOCK_LLM=true uvicorn app:app --host 0.0.0.0 --port 8000
 
-# 7. Run from any directory on your machine
-CREWAI_DISABLE_TELEMETRY=true MOCK_LLM=true uvicorn app:app --app-dir /Users/abhishek/Documents/AntiGravity/practo-support-agentNew --host 127.0.0.1 --port 8000
 ```
 
-#### Launch Frontend paste this in terminal
-cd /Users/abhishek/Documents/AntiGravity/practo-support-agentNew
+#### Launch Frontend
+
+```bash
 CREWAI_DISABLE_TELEMETRY=true MOCK_LLM=true uvicorn app:app --host 127.0.0.1 --port 8000
+```
 
 ### Local Web Frontend (`http://127.0.0.1:8000`)
 Served directly by FastAPI from [`static/index.html`](static/index.html) with zero external dependencies (runs completely offline under `MOCK_LLM=true`):
